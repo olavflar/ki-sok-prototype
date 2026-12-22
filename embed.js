@@ -9,7 +9,7 @@
   if (!PAGES.length || !window.Search) return;
   const INDEX = window.Search.build(PAGES);
 
-  // ---------- lagring (delt med fasilitatorsiden på /_proto/) ----------
+  // ---------- lagring (delt med oversiktssiden på /_proto/) ----------
   const get = (store, key, fallback) => {
     try {
       const raw = store.getItem(key);
@@ -18,12 +18,12 @@
       return fallback;
     }
   };
-  const settings = Object.assign(
-    { delay: 1800, participant: "", order: [], index: 0, testing: false, embedVariant: "C" },
-    get(localStorage, "ki-sok-innstillinger", {}),
-  );
+  const settings = Object.assign({ delay: 1800, embedVariant: "C" }, get(localStorage, "ki-sok-innstillinger", {}));
   const saveSettings = () => localStorage.setItem("ki-sok-innstillinger", JSON.stringify(settings));
-  const variantKey = settings.testing ? settings.order[settings.index] : settings.embedVariant || "C";
+  const ORDER = Object.keys(V).filter((k) => !V[k].full);
+  const variantKey = ORDER.includes(settings.embedVariant) ? settings.embedVariant : "C";
+  // Prototypen lagrer ikke søk eller klikk. En logg fra en tidligere versjon slettes.
+  localStorage.removeItem("ki-sok-logg");
   const v = V[variantKey] || V.C;
 
   // Økten: panelet og siste søk. Sider lagres som nummer i innholdslisten.
@@ -35,20 +35,6 @@
   const saveSession = () => sessionStorage.setItem("ki-sok-okt", JSON.stringify(session));
   const pageNo = (p) => PAGES.indexOf(p);
   const pageOf = (n) => PAGES[n];
-
-  function log(event, detail = "") {
-    const entries = get(localStorage, "ki-sok-logg", []);
-    entries.push({
-      tid: new Date().toISOString(),
-      deltaker: settings.testing ? settings.participant : "",
-      portal: "ki (ekte side)",
-      variant: variantKey,
-      hendelse: event,
-      detalj: detail,
-      side: location.pathname,
-    });
-    localStorage.setItem("ki-sok-logg", JSON.stringify(entries));
-  }
 
   const esc = (s) =>
     String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -111,7 +97,6 @@
       if (t && t.classList.contains("search-toggle")) {
         e.preventDefault();
         e.stopImmediatePropagation();
-        log("trykket søkeknappen");
         goSearch("");
       }
     },
@@ -137,13 +122,11 @@
     saveSession();
     const url = "/sok?q=" + encodeURIComponent(q);
     if (location.pathname + location.search !== url) history.replaceState(null, "", url);
-    log("søkte", q);
     renderSearch();
     renderChrome();
     if (v.answer) {
       setTimeout(() => {
         S.phase = "done";
-        log(S.result.found ? "fikk kort svar" : "fant ikke svar", S.result.found ? S.result.sources.map((p) => p.t).join(" | ") : q);
         renderSearch();
         renderChrome();
       }, settings.delay);
@@ -231,12 +214,12 @@
       const rest = res.slice(best.length);
       return `<section class="kisok-hits search-results"><h2 class="ds-heading" data-size="xs">Mest relevante treff (${best.length})</h2>
         <ul class="search-results-list">${best.map(hitItem).join("")}</ul>
-        ${rest.length ? `<details class="ds-details" data-kisok-log="andre treff"><summary>Andre treff (${rest.length})</summary><div><ul class="search-results-list">${rest.slice(0, 20).map(hitItem).join("")}</ul></div></details>` : ""}
+        ${rest.length ? `<details class="ds-details"><summary>Andre treff (${rest.length})</summary><div><ul class="search-results-list">${rest.slice(0, 20).map(hitItem).join("")}</ul></div></details>` : ""}
       </section>`;
     }
     return `<section class="kisok-hits search-results"><h2 class="ds-heading" data-size="xs">${res.length} treff</h2>
       <ul class="search-results-list">${res.slice(0, 10).map(hitItem).join("")}</ul>
-      ${res.length > 10 ? `<details class="ds-details" data-kisok-log="flere treff"><summary>Vis flere treff</summary><div><ul class="search-results-list">${res.slice(10, 30).map(hitItem).join("")}</ul></div></details>` : ""}
+      ${res.length > 10 ? `<details class="ds-details"><summary>Vis flere treff</summary><div><ul class="search-results-list">${res.slice(10, 30).map(hitItem).join("")}</ul></div></details>` : ""}
     </section>`;
   }
 
@@ -274,7 +257,6 @@
     main.innerHTML = `<section data-layout-block="content" class="kisok-page"><div class="kisok-inner"></div></section>`;
     searchRoot = main.querySelector(".kisok-inner");
     const q = new URLSearchParams(location.search).get("q");
-    log("åpnet søkesiden", q || "");
     urlReady.then(() => (q ? submit(q) : renderSearch()));
   }
 
@@ -304,10 +286,8 @@
               },
         ],
       };
-      log("åpnet Spør videre");
     } else {
       session.panel = { mode, consent: null, busy: false, asked: [], sources: [], messages: [welcome()] };
-      log("åpnet Spør KI");
     }
     saveSession();
     renderChrome();
@@ -318,7 +298,6 @@
   function closePanel(how) {
     delete session.panel;
     saveSession();
-    log("lukket panel", how || "");
     renderChrome();
   }
 
@@ -352,7 +331,6 @@
     p.messages.push({ role: "user", html: esc(text) });
     p.busy = true;
     saveSession();
-    log("spurte i chat", text);
     renderChrome();
     setTimeout(
       () => {
@@ -361,7 +339,6 @@
         p.messages.push(m);
         p.busy = false;
         saveSession();
-        log("chat: " + m.kind, m.sources ? m.sources.map((s) => pageOf(s.page).t).join(" | ") : "");
         renderChrome();
         const input = document.getElementById("kisok-panel-input");
         if (input) input.focus();
@@ -445,14 +422,15 @@
       </aside></div>`;
   }
 
-  function testBarHtml() {
-    if (settings.testing) {
-      const n = settings.order.length;
-      const i = settings.index;
-      return `<div class="kisok-testbar"><span>${esc(settings.participant || "Deltaker")} · Løsning ${i + 1} av ${n}</span>
-        <button type="button" data-kisok="next">${i >= n - 1 ? "Avslutt testen" : "Neste løsning ›"}</button></div>`;
-    }
-    return `<div class="kisok-testbar"><span>Prototype · Variant ${variantKey}: ${esc(v.name)}</span><a href="/_proto/">Oversikt</a></div>`;
+  function navBarHtml() {
+    const i = ORDER.indexOf(variantKey);
+    const prev = ORDER[(i - 1 + ORDER.length) % ORDER.length];
+    const next = ORDER[(i + 1) % ORDER.length];
+    return `<nav class="kisok-testbar" aria-label="Bytt variant">
+      <button type="button" data-kisok="variant" data-v="${prev}">‹ Forrige</button>
+      <span><strong>${variantKey}</strong> ${esc(v.name)} (${i + 1} av ${ORDER.length})</span>
+      <button type="button" data-kisok="variant" data-v="${next}">Neste ›</button>
+      <a href="/_proto/">Oversikt</a></nav>`;
   }
 
   // Panel, «Spør KI», full visning og testlinje ligger utenfor main og følger med på alle sider.
@@ -469,7 +447,7 @@
       panelHtml() +
       fullHtml() +
       (showAi ? `<button type="button" class="kisok-ai-btn ds-focus" data-kisok="ask-empty"><span aria-hidden="true">✦</span> Spør KI</button>` : "") +
-      testBarHtml() +
+      navBarHtml() +
       (toastText ? `<div class="kisok-toast" role="status">${esc(toastText)}</div>` : "");
     document.body.classList.toggle("kisok-has-panel", !!session.panel && !session.full);
     document.body.classList.toggle("kisok-has-full", !!session.full);
@@ -495,14 +473,6 @@
     else send(form.querySelector("#kisok-panel-input").value);
   });
 
-  document.addEventListener(
-    "toggle",
-    (e) => {
-      if (e.target.matches && e.target.matches("details[data-kisok-log]") && e.target.open) log("åpnet " + e.target.dataset.kisokLog);
-    },
-    true,
-  );
-
   document.addEventListener("click", (e) => {
     const el = e.target.closest("[data-kisok]");
     if (!el) return;
@@ -510,7 +480,6 @@
     switch (act) {
       case "page":
       case "link":
-        log("klikket", el.dataset.title);
         if (el.dataset.missing) {
           e.preventDefault();
           toast(`Fant ikke adressen til «${el.dataset.title}».`);
@@ -518,7 +487,6 @@
         break;
       case "feedback":
         S.feedback = el.dataset.val;
-        log("nyttig?", el.dataset.val);
         renderSearch();
         break;
       case "ask-on":
@@ -533,40 +501,28 @@
       case "consent":
         session.panel.consent = el.dataset.val;
         saveSession();
-        log("samtykke", el.dataset.val);
         renderChrome();
         break;
       case "full":
         session.full = true;
         saveSession();
-        log("trykket Åpne i full visning");
         renderChrome();
         break;
       case "close-full":
         session.full = false;
         saveSession();
-        log("lukket full visning");
         renderChrome();
         break;
-      case "next":
-        log("ferdig med løsning", variantKey);
-        settings.index += 1;
+      case "variant":
+        settings.embedVariant = el.dataset.v;
+        saveSettings();
         sessionStorage.removeItem("ki-sok-okt");
-        if (settings.index >= settings.order.length) {
-          settings.testing = false;
-          saveSettings();
-          log("avsluttet test");
-          location.href = "/_proto/";
-        } else {
-          saveSettings();
-          location.href = "/";
-        }
+        location.reload();
         break;
     }
   });
 
   // ---------- start ----------
-  log("åpnet side", location.pathname);
   urlReady.then(renderChrome);
   if (onSearchPage) mountSearchPage();
 })();

@@ -1,5 +1,5 @@
-// Brukertest av KI-søk. Ren HTML og JavaScript, ingen avhengigheter.
-// Ruter: #/ (fasilitator), #/v/<A-E>?q=<søk>&portal=<ki|altinn> (variant), #/full (full visning).
+// Prototype av KI-søk. Ren HTML og JavaScript, ingen avhengigheter. Lagrer ikke søk.
+// Ruter: #/ (oversikt), #/v/<A-E>?q=<søk>&portal=<ki|altinn> (variant), #/full (full visning).
 
 (function () {
   const V = window.VARIANTS;
@@ -24,35 +24,14 @@
   };
 
   const settings = Object.assign(
-    {
-      portal: "ki",
-      delay: 1800,
-      participant: "",
-      order: [],
-      index: 0,
-      testing: false,
-      shuffle: true,
-      picked: ["A", "B", "C", "D", "E"],
-      embedVariant: "C",
-    },
+    { portal: "ki", delay: 1800, embedVariant: "C" },
     store.get("ki-sok-innstillinger", {}),
   );
   if (!PORTALS[settings.portal]) settings.portal = "ki";
   const saveSettings = () => store.set("ki-sok-innstillinger", settings);
   const portal = () => PORTALS[settings.portal];
-
-  function log(event, detail = "") {
-    const entries = store.get("ki-sok-logg", []);
-    entries.push({
-      tid: new Date().toISOString(),
-      deltaker: settings.testing ? settings.participant : "",
-      portal: settings.portal,
-      variant: S.variant || "",
-      hendelse: event,
-      detalj: detail,
-    });
-    store.set("ki-sok-logg", entries);
-  }
+  // Prototypen lagrer ikke søk eller klikk. En logg fra en tidligere versjon slettes.
+  localStorage.removeItem("ki-sok-logg");
 
   // ---------- innhold ----------
   const indexes = {};
@@ -80,7 +59,7 @@
 
   function applyTheme() {
     document.body.dataset.portal = settings.portal;
-    document.title = `Brukertest: KI-søk · ${portal().name}`;
+    document.title = `KI-søk: prototype · ${portal().name}`;
   }
 
   // ---------- tilstand ----------
@@ -93,7 +72,7 @@
     feedback: null,
     panel: null,
     toast: null,
-    clearArmed: false,
+    
   });
   let S = fresh();
   let timers = [];
@@ -141,7 +120,6 @@
         clearTimers();
         S = fresh();
         S.variant = route.v;
-        log("åpnet variant", route.v);
         if (route.q) {
           S.query = route.q;
           submit();
@@ -149,7 +127,6 @@
         }
       }
     } else if (route.page === "full") {
-      log("åpnet full visning");
       if (!S.panel) S.panel = newPanel("empty");
     }
     render();
@@ -168,13 +145,11 @@
     S.feedback = null;
     S.panel = null;
     S.phase = v.answer ? "loading" : "done";
-    log("søkte", q);
     render();
     if (v.answer) {
       later(() => {
         S.phase = "done";
         const r = S.result;
-        log(r.found ? "fikk kort svar" : "fant ikke svar", r.found ? r.sources.map((p) => p.t).join(" | ") : q);
         render();
       }, settings.delay);
     }
@@ -214,10 +189,8 @@
             : { role: "assistant", html: esc(portal().notFoundChat) },
         ],
       };
-      log("åpnet Spør videre");
     } else {
       S.panel = newPanel(mode);
-      log("åpnet Spør KI");
     }
     render();
     focusPanel();
@@ -259,7 +232,6 @@
     if (!text || p.busy) return;
     p.messages.push({ role: "user", html: esc(text) });
     p.busy = true;
-    log("spurte i chat", text);
     render();
     later(
       () => {
@@ -267,7 +239,6 @@
         p.asked.push(text);
         p.messages.push(m);
         p.busy = false;
-        log("chat: " + m.kind, m.sources ? m.sources.map((s) => s.page.t).join(" | ") : "");
         render();
         const input = document.getElementById("panel-input");
         if (input) input.focus();
@@ -406,14 +377,14 @@
         <section class="hits">
           <h2>Mest relevante treff (${best.length})</h2>
           <ul>${best.map(hitItem).join("")}</ul>
-          ${rest.length ? `<details data-log="andre treff"><summary>Andre treff (${rest.length})</summary><ul>${rest.slice(0, 20).map(hitItem).join("")}</ul></details>` : ""}
+          ${rest.length ? `<details><summary>Andre treff (${rest.length})</summary><ul>${rest.slice(0, 20).map(hitItem).join("")}</ul></details>` : ""}
         </section>`;
     }
     return `
       <section class="hits">
         <h2>${res.length} treff</h2>
         <ul>${res.slice(0, 10).map(hitItem).join("")}</ul>
-        ${res.length > 10 ? `<details data-log="flere treff"><summary>Vis flere treff</summary><ul>${res.slice(10, 30).map(hitItem).join("")}</ul></details>` : ""}
+        ${res.length > 10 ? `<details><summary>Vis flere treff</summary><ul>${res.slice(10, 30).map(hitItem).join("")}</ul></details>` : ""}
       </section>`;
   }
 
@@ -469,30 +440,23 @@
       </aside>`;
   }
 
-  function testBar() {
-    if (settings.testing) {
-      const n = settings.order.length;
-      const i = settings.index;
-      const last = i >= n - 1;
-      return `
-        <div class="testbar" aria-label="Testlinje">
-          <span>${esc(settings.participant || "Deltaker")} · Løsning ${i + 1} av ${n}</span>
-          <button class="link-btn" data-act="next">${last ? "Avslutt testen" : "Neste løsning ›"}</button>
-        </div>`;
-    }
-    const keys = Object.keys(V).filter((k) => !V[k].full);
-    const i = keys.indexOf(S.variant);
-    const prev = keys[(i - 1 + keys.length) % keys.length];
-    const next = keys[(i + 1) % keys.length];
+  const ORDER = Object.keys(V).filter((k) => !V[k].full);
+
+  function navBar() {
+    const i = Math.max(0, ORDER.indexOf(S.variant));
+    const prev = ORDER[(i - 1 + ORDER.length) % ORDER.length];
+    const next = ORDER[(i + 1) % ORDER.length];
+    const q = S.submitted ? "?q=" + encodeURIComponent(S.submitted) : "";
     const other = settings.portal === "ki" ? "altinn" : "ki";
     return `
-      <div class="testbar" aria-label="Prototypelinje">
-        <a href="#/v/${prev}" aria-label="Forrige variant">‹</a>
-        <span>${esc(portal().name)} · Variant ${S.variant}: ${esc(V[S.variant].name)}</span>
-        <a href="#/v/${next}" aria-label="Neste variant">›</a>
-        <a href="#/v/${S.variant}?portal=${other}">Bytt til ${esc(PORTALS[other].name)}</a>
+      <nav class="testbar" aria-label="Bytt variant">
+        <a href="#/v/${prev}${q}">‹ Forrige</a>
+        <span><strong>${S.variant}</strong> ${esc(V[S.variant].name)} <span class="muted">(${i + 1} av ${ORDER.length})</span></span>
+        <a href="#/v/${next}${q}">Neste ›</a>
+        <span class="sep" aria-hidden="true">|</span>
+        <a href="#/v/${S.variant}${q ? q + "&" : "?"}portal=${other}">${esc(PORTALS[other].name)}</a>
         <a href="#/">Oversikt</a>
-      </div>`;
+      </nav>`;
   }
 
   // ---------- sider ----------
@@ -512,7 +476,7 @@
         </div>
         ${showAiBtn ? `<button class="ai-btn" data-act="ask-empty"><span aria-hidden="true">✦</span> Spør KI</button>` : ""}
       </div>
-      ${testBar()}`;
+      ${navBar()}`;
   }
 
   function fullPage() {
@@ -561,11 +525,10 @@
           }
         </aside>
       </div>
-      ${settings.testing ? testBar() : ""}`;
+      ${S.variant ? navBar() : ""}`;
   }
 
   function homePage() {
-    const entries = store.get("ki-sok-logg", []);
     const keys = Object.keys(V);
     const pt = portal();
     const variantCards = keys
@@ -585,111 +548,76 @@
         </article>`;
       })
       .join("");
-    const pick = keys
-      .map(
-        (k) =>
-          `<label class="check"><input type="checkbox" name="pick" value="${k}" ${settings.picked.includes(k) ? "checked" : ""} ${V[k].full ? "disabled" : ""}/> ${k}: ${V[k].name}${V[k].full ? " (nås fra C og D)" : ""}</label>`,
-      )
-      .join("");
     const portalPick = Object.entries(PORTALS)
       .map(
         ([key, p]) =>
           `<label class="check"><input type="radio" name="portal" value="${key}" ${settings.portal === key ? "checked" : ""} data-act="portal"/> ${esc(p.name)} <span class="muted small">(${esc(p.host)})</span></label>`,
       )
       .join("");
-    const tasks = pt.tasks
+    const real = REAL && settings.portal === "ki";
+    const tryLink = (k, q) =>
+      real
+        ? `<a href="#" data-act="embed" data-v="${k}" data-q="${esc(q)}">${k}</a>`
+        : `<a href="#/v/${k}?q=${encodeURIComponent(q)}">${k}</a>`;
+    const examples = pt.tasks
       .map(
         (t) => `
-        <li><strong>${esc(t.title)}</strong><p>${esc(t.text)}</p>${
+        <li><strong>${esc(t.title.replace(/^\d+\.\s*/, ""))}</strong><p>${esc(t.text)}</p>${
           t.preset
-            ? `<p class="small">«${esc(t.preset)}» ferdig søkt i: ${["A", "B", "C", "D", "E"]
-                .map((k) =>
-                  REAL && settings.portal === "ki"
-                    ? `<a href="#" data-act="embed" data-v="${k}" data-q="${esc(t.preset)}">${k}</a>`
-                    : `<a href="#/v/${k}?q=${encodeURIComponent(t.preset)}">${k}</a>`,
-                )
-                .join(" · ")}</p>`
-            : `<p class="small muted">Gjøres i chatten (B, C, D, E).</p>`
+            ? `<p class="small">«${esc(t.preset)}» i ${ORDER.map((k) => tryLink(k, t.preset)).join(" · ")}</p>`
+            : `<p class="small muted">Prøv det i chatten (B, C, D, E).</p>`
         }</li>`,
-      )
-      .join("");
-    const rows = entries
-      .slice(-15)
-      .reverse()
-      .map(
-        (e) =>
-          `<tr><td>${esc(e.tid.slice(11, 19))}</td><td>${esc(e.deltaker)}</td><td>${esc(e.portal || "")}</td><td>${esc(e.variant)}</td><td>${esc(e.hendelse)}</td><td>${esc(cut(String(e.detalj), 80))}</td></tr>`,
       )
       .join("");
     return `
       <div class="home">
-        <h1>Brukertest: KI-søk</h1>
-        <p class="lead">Klikkbar prototype av variantene i «2. Variantene» (#1054), med det ekte innholdet fra ki.norge.no og info.altinn.no. Ingen KI kalles: søket kjører i nettleseren, og det korte svaret er setninger hentet ordrett fra de beste treffene.</p>
+        <h1>KI-søk: prototype</h1>
+        <p class="lead">Klikkbar prototype av variantene i «2. Variantene» (#1054), med det ekte innholdet fra ki.norge.no og info.altinn.no. Ingen KI kalles: søket kjører i nettleseren, og det korte svaret er setninger hentet ordrett fra de beste treffene. Ingenting av det du skriver, blir lagret.</p>
 
         <section class="box">
           <h2>Portal</h2>
           <fieldset><legend class="sr-only">Velg portal</legend>${portalPick}</fieldset>
-          <p class="muted small">${esc(pt.audience)} Valget styrer innhold, logo, farger, skrift og oppgaver.</p>
+          <p class="muted small">${esc(pt.audience)} Valget styrer innhold, logo, farger, skrift og eksempler.</p>
+          <div class="row"><a class="btn primary" href="#/v/A">Start med variant A</a></div>
+          <p class="muted small">Bruk «‹ Forrige» og «Neste ›» nede til venstre for å bytte variant. Søket blir med når du bytter.</p>
         </section>
 
         ${
-          REAL && settings.portal === "ki"
+          real
             ? `<section class="box real">
           <h2>Den ekte ki.norge.no</h2>
-          <p>Søket på <a href="/">ki.norge.no</a> (forstørrelsesglasset og Ctrl+K) viser varianten du velger. «Start testen» under åpner også den ekte siden.</p>
-          <div class="row">${Object.keys(V)
-            .filter((k) => !V[k].full)
-            .map((k) => `<button class="btn ${settings.embedVariant === k ? "primary" : "secondary"} small" data-act="embed" data-v="${k}">${k}: ${esc(V[k].name)}</button>`)
-            .join("")}</div>
-          <p class="muted small">Valgt nå: ${esc(settings.embedVariant || "C")}. Knappene åpner forsiden på ki.norge.no.</p>
+          <p>Søket på <a href="/">ki.norge.no</a> (forstørrelsesglasset og Ctrl+K) viser varianten du velger.</p>
+          <div class="row">${ORDER.map(
+            (k) =>
+              `<button class="btn ${settings.embedVariant === k ? "primary" : "secondary"} small" data-act="embed" data-v="${k}">${k}: ${esc(V[k].name)}</button>`,
+          ).join("")}</div>
         </section>`
             : ""
         }
 
-        <section class="box">
-          <h2>Start en test</h2>
-          <form data-form="start" class="stack">
-            <label class="label" for="participant">Deltaker</label>
-            <input id="participant" name="participant" value="${esc(settings.participant)}" placeholder="For eksempel D3 (ikke navn)" />
-            <fieldset><legend class="label">Løsninger deltakeren skal prøve</legend>${pick}</fieldset>
-            <label class="check"><input type="checkbox" name="shuffle" ${settings.shuffle ? "checked" : ""}/> Tilfeldig rekkefølge (motvirker rekkefølgeeffekt)</label>
-            <label class="label" for="delay">Svartid for kort svar</label>
-            <select id="delay" name="delay">
-              ${[
-                [800, "Rask (0,8 s)"],
-                [1800, "Normal (1,8 s)"],
-                [4000, "Treg (4 s)"],
-              ]
-                .map(([ms, l]) => `<option value="${ms}" ${settings.delay === ms ? "selected" : ""}>${l}</option>`)
-                .join("")}
-            </select>
-            <div><button class="btn primary" type="submit">Start testen med ${esc(pt.name)}</button></div>
-          </form>
-          <p class="muted small">I testmodus ser deltakeren bare «Løsning 1 av 5», ikke navnet på varianten. Ved hver løsning: gi oppgavene under, og trykk «Neste løsning» nede til venstre.</p>
-        </section>
-
         <section>
-          <h2>Oppgaver til deltakeren (${esc(pt.name)})</h2>
-          <ol class="tasks">${tasks}</ol>
-          <h3>Spørsmål underveis og etterpå</h3>
-          <ul>${window.QUESTIONS.map((q) => `<li>${q}</li>`).join("")}</ul>
+          <h2>Eksempler å prøve (${esc(pt.name)})</h2>
+          <ul class="tasks">${examples}</ul>
         </section>
 
         <section>
           <h2>Variantene</h2>
-          <p class="muted">Variant F (laster og fant ikke svar) er tilstander i B, C og D: svaret laster alltid litt, og oppgave 5 gir «fant ikke svar».</p>
+          <p class="muted">Variant F (laster og fant ikke svar) er tilstander i B, C og D: svaret laster alltid litt, og det siste eksempelet gir «fant ikke svar».</p>
           <div class="cards">${variantCards}</div>
         </section>
 
         <section class="box">
-          <h2>Logg (${entries.length} hendelser)</h2>
-          <p class="muted small">Lagres bare i denne nettleseren. Ingen tekst sendes noe sted.</p>
-          <div class="row">
-            <button class="btn secondary small" data-act="export" data-val="csv">Last ned CSV</button>
-            <button class="btn secondary small" data-act="export" data-val="json">Last ned JSON</button>
-            <button class="btn secondary small danger" data-act="clear-log">${S.clearArmed ? "Klikk igjen for å tømme" : "Tøm loggen"}</button>
-          </div>
-          ${rows ? `<table><thead><tr><th>Tid</th><th>Deltaker</th><th>Portal</th><th>Variant</th><th>Hendelse</th><th>Detalj</th></tr></thead><tbody>${rows}</tbody></table>` : ""}
+          <h2>Svartid</h2>
+          <label class="label" for="delay">Hvor lenge det korte svaret laster</label>
+          <select id="delay" name="delay" class="select">
+            ${[
+              [800, "Rask (0,8 s)"],
+              [1800, "Normal (1,8 s)"],
+              [4000, "Treg (4 s)"],
+            ]
+              .map(([ms, l]) => `<option value="${ms}" ${settings.delay === ms ? "selected" : ""}>${l}</option>`)
+              .join("")}
+          </select>
         </section>
       </div>`;
   }
@@ -708,36 +636,6 @@
   }
 
   // ---------- hendelser ----------
-  function download(name, text, type) {
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([text], { type }));
-    a.download = name;
-    a.click();
-    URL.revokeObjectURL(a.href);
-  }
-
-  function startTest(form) {
-    const data = new FormData(form);
-    const picked = data.getAll("pick");
-    if (!picked.length) return;
-    settings.participant = String(data.get("participant") || "").trim();
-    settings.picked = picked;
-    settings.shuffle = data.get("shuffle") === "on";
-    settings.delay = Number(data.get("delay")) || 1800;
-    settings.order = settings.shuffle ? [...picked].sort(() => Math.random() - 0.5) : picked;
-    settings.index = 0;
-    settings.testing = true;
-    saveSettings();
-    S.variant = null;
-    log("startet test", settings.order.join(""));
-    if (REAL && settings.portal === "ki") {
-      sessionStorage.removeItem("ki-sok-okt");
-      location.href = "/";
-      return;
-    }
-    location.hash = `#/v/${settings.order[0]}`;
-  }
-
   app.addEventListener("submit", (e) => {
     const form = e.target.closest("form");
     if (!form) return;
@@ -748,8 +646,6 @@
       submit();
     } else if (kind === "chat") {
       send(form.querySelector("#panel-input").value);
-    } else if (kind === "start") {
-      startTest(form);
     }
   });
 
@@ -762,6 +658,10 @@
   });
 
   app.addEventListener("change", (e) => {
+    if (e.target.id === "delay") {
+      settings.delay = Number(e.target.value) || 1800;
+      saveSettings();
+    }
     if (e.target.name === "portal") {
       settings.portal = e.target.value;
       saveSettings();
@@ -771,14 +671,6 @@
       ensureContent(settings.portal, () => {});
     }
   });
-
-  app.addEventListener(
-    "toggle",
-    (e) => {
-      if (e.target.matches("details[data-log]") && e.target.open) log("åpnet " + e.target.dataset.log);
-    },
-    true,
-  );
 
   app.addEventListener("click", (e) => {
     const el = e.target.closest("[data-act]");
@@ -791,7 +683,6 @@
         break;
       case "embed":
         settings.embedVariant = el.dataset.v;
-        settings.testing = false;
         settings.portal = "ki";
         saveSettings();
         sessionStorage.removeItem("ki-sok-okt");
@@ -804,7 +695,6 @@
         break;
       case "feedback":
         S.feedback = el.dataset.val;
-        log("nyttig?", el.dataset.val);
         render();
         break;
       case "ask-on":
@@ -814,57 +704,18 @@
         openPanel("empty");
         break;
       case "close-panel":
-        log("lukket panel");
         S.panel = null;
         render();
         break;
       case "consent":
         S.panel.consent = el.dataset.val;
-        log("samtykke", el.dataset.val);
         render();
         focusPanel();
         break;
       case "to-full":
-        log("trykket Åpne i full visning");
         break;
       case "open-page":
-        log("klikket", el.dataset.title);
         toast(`Her ville «${el.dataset.title}» åpnet seg.`);
-        break;
-      case "next":
-        log("ferdig med løsning", S.variant);
-        settings.index += 1;
-        if (settings.index >= settings.order.length) {
-          settings.testing = false;
-          saveSettings();
-          log("avsluttet test");
-          location.hash = "#/";
-        } else {
-          saveSettings();
-          location.hash = `#/v/${settings.order[settings.index]}`;
-        }
-        break;
-      case "export": {
-        const entries = store.get("ki-sok-logg", []);
-        const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-");
-        if (el.dataset.val === "json") {
-          download(`ki-sok-logg-${stamp}.json`, JSON.stringify(entries, null, 2), "application/json");
-        } else {
-          const cols = ["tid", "deltaker", "portal", "variant", "hendelse", "detalj"];
-          const cell = (s) => `"${String(s ?? "").replace(/"/g, '""')}"`;
-          const csv = [cols.join(";"), ...entries.map((r) => cols.map((c) => cell(r[c])).join(";"))].join("\n");
-          download(`ki-sok-logg-${stamp}.csv`, "\uFEFF" + csv, "text/csv");
-        }
-        break;
-      }
-      case "clear-log":
-        if (S.clearArmed) {
-          store.set("ki-sok-logg", []);
-          S.clearArmed = false;
-        } else {
-          S.clearArmed = true;
-        }
-        render();
         break;
     }
   });
@@ -872,7 +723,6 @@
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && S.panel && route.page === "variant") {
       S.panel = null;
-      log("lukket panel", "Esc");
       render();
     }
   });

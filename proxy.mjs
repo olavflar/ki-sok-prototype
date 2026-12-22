@@ -1,8 +1,8 @@
-// Mellomtjener for brukertest på den ekte ki.norge.no.
+// Mellomtjener som viser prototypen på den ekte ki.norge.no.
 //
 // Sender alt videre til ki.norge.no-frontenden som kjører lokalt (standard
 // http://localhost:4321), og legger prototypen inn i hver HTML-side. Prototypens
-// egne filer serveres under /_proto/ på samme adresse, så fasilitatorsiden og
+// egne filer serveres under /_proto/ på samme adresse, så oversiktssiden og
 // nettsiden deler localStorage. Bare for lokal testing: lytter på 127.0.0.1.
 //
 //   node proxy.mjs [port] [mål]      standard: 8090 http://localhost:4321
@@ -118,6 +118,6 @@ server.on("upgrade", (req, socket, head) => {
 
 server.listen(PORT, "127.0.0.1", () => {
   console.log(`ki.norge.no med prototypen:  http://localhost:${PORT}/`);
-  console.log(`Fasilitatorsiden:            http://localhost:${PORT}/_proto/`);
+  console.log(`Oversikt:                    http://localhost:${PORT}/_proto/`);
   console.log(`Sender videre til:           ${TARGET.origin}`);
 });
