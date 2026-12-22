@@ -1,0 +1,109 @@
+/* Prototypen inne i den ekte ki.norge.no. Bruker nettstedets Designsystemet-tokens. */
+
+.kisok-inner { max-width: 760px; display: flex; flex-direction: column; gap: var(--ds-size-6); }
+.kisok-search-row { display: flex; gap: var(--ds-size-2); }
+.kisok-search-row .ds-input { flex: 1; }
+.kisok-muted { color: var(--ds-color-neutral-text-subtle); }
+.kisok-center { text-align: center; }
+.kisok-row { display: flex; gap: var(--ds-size-2); flex-wrap: wrap; }
+sup { font-size: 0.7em; line-height: 0; }
+
+/* kort svar */
+.kisok-answer {
+  background: var(--ds-color-neutral-background-default, #fff);
+  border: 1px solid var(--ds-color-accent-border-subtle);
+  border-radius: var(--ds-border-radius-lg);
+  padding: var(--ds-size-6);
+  display: flex; flex-direction: column; gap: var(--ds-size-4);
+}
+.kisok-answer-head { display: flex; align-items: center; gap: var(--ds-size-3); }
+.kisok-answer ul { margin: 0; padding-left: 1.25rem; }
+.kisok-answer li + li { margin-top: var(--ds-size-1); }
+.kisok-small-h { color: var(--ds-color-neutral-text-subtle); margin-bottom: calc(var(--ds-size-2) * -1); }
+.kisok-skeleton { height: 14px; border-radius: 7px; background: linear-gradient(90deg, var(--ds-color-neutral-surface-tinted) 0%, var(--ds-color-neutral-background-tinted) 50%, var(--ds-color-neutral-surface-tinted) 100%); background-size: 200% 100%; animation: kisok-shimmer 1.4s infinite linear; }
+.kisok-skeleton.w90 { width: 90%; } .kisok-skeleton.w60 { width: 60%; }
+@keyframes kisok-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .kisok-skeleton { animation: none; } }
+
+.kisok-sources { display: grid; grid-template-columns: 1fr 1fr; gap: var(--ds-size-3); }
+.kisok-sources.one { grid-template-columns: 1fr; }
+.kisok-source {
+  display: flex; flex-direction: column; gap: 2px; min-width: 0;
+  background: var(--ds-color-accent-surface-tinted);
+  border: 1px solid var(--ds-color-accent-border-subtle);
+  border-radius: var(--ds-border-radius-md);
+  padding: var(--ds-size-3) var(--ds-size-4);
+  color: var(--ds-color-neutral-text-default); text-decoration: none; font-size: 0.875rem;
+}
+.kisok-source:hover { border-color: var(--ds-color-accent-border-strong); }
+.kisok-source strong { font-size: 0.9375rem; }
+.kisok-source-n { font-weight: 600; font-size: 0.8125rem; }
+.kisok-source-meta { color: var(--ds-color-neutral-text-subtle); }
+.kisok-source-excerpt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kisok-feedback { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: var(--ds-size-2); }
+.kisok-feedback-q { display: flex; align-items: center; gap: var(--ds-size-1); color: var(--ds-color-neutral-text-subtle); }
+.kisok-hits .search-results-list { list-style: none; padding: 0; margin: var(--ds-size-3) 0 0; }
+.kisok-hits .search-result-item { padding: var(--ds-size-4) 0; border-bottom: 1px solid var(--ds-color-neutral-border-subtle); }
+.kisok-hits .search-result-item p { margin: 0; }
+.kisok-hits .search-result-headline { display: flex; gap: var(--ds-size-2); align-items: center; flex-wrap: wrap; }
+.kisok-hits .search-result-url { color: var(--ds-color-neutral-text-subtle); font-size: 0.875rem; }
+
+/* panel */
+body.kisok-has-panel { margin-right: 480px; }
+.kisok-panel {
+  position: fixed; top: 0; right: 0; bottom: 0; width: 480px; z-index: 1500;
+  background: var(--ds-color-neutral-background-default, #fff);
+  border-left: 1px solid var(--ds-color-neutral-border-subtle);
+  box-shadow: var(--ds-shadow-md);
+  display: flex; flex-direction: column;
+}
+.kisok-panel-head { display: flex; justify-content: space-between; align-items: center; padding: var(--ds-size-4) var(--ds-size-5) var(--ds-size-2); }
+.kisok-messages { flex: 1; overflow-y: auto; padding: var(--ds-size-2) var(--ds-size-5) var(--ds-size-4); display: flex; flex-direction: column; gap: var(--ds-size-3); }
+.kisok-msg { max-width: 88%; padding: var(--ds-size-3) var(--ds-size-4); border-radius: var(--ds-border-radius-lg); font-size: 0.9375rem; display: flex; flex-direction: column; gap: var(--ds-size-2); }
+.kisok-msg.user { align-self: flex-end; background: var(--ds-color-accent-surface-tinted); }
+.kisok-msg.assistant { align-self: flex-start; background: var(--ds-color-neutral-surface-tinted); }
+.kisok-msg .ds-tag { align-self: flex-start; }
+.kisok-typing { font-style: italic; color: var(--ds-color-neutral-text-subtle); }
+.kisok-consent { border: 1px solid var(--ds-color-neutral-border-default); border-radius: var(--ds-border-radius-lg); padding: var(--ds-size-4); display: flex; flex-direction: column; gap: var(--ds-size-2); }
+.kisok-panel-foot { border-top: 1px solid var(--ds-color-neutral-border-subtle); padding: var(--ds-size-3) var(--ds-size-5) var(--ds-size-4); display: flex; flex-direction: column; gap: var(--ds-size-2); }
+.kisok-panel-foot p { margin: 0; }
+.kisok-chat-form { display: flex; gap: var(--ds-size-2); }
+.kisok-chat-form .ds-input { flex: 1; }
+.kisok-full-link { align-self: flex-start; background: none; border: 0; padding: 0; cursor: pointer; font: inherit; font-size: 0.875rem; }
+
+/* «Spør KI» */
+.kisok-ai-btn {
+  position: fixed; right: var(--ds-size-8); bottom: var(--ds-size-8); z-index: 1400;
+  font: inherit; font-weight: 600; font-size: 1.0625rem; cursor: pointer;
+  background: var(--ds-color-accent-surface-tinted); color: var(--ds-color-accent-text-default);
+  border: 1px solid var(--ds-color-accent-border-strong); border-radius: 999px;
+  padding: var(--ds-size-3) var(--ds-size-6); box-shadow: var(--ds-shadow-sm);
+}
+
+/* full visning */
+body.kisok-has-full { overflow: hidden; }
+.kisok-full { position: fixed; inset: 0; z-index: 2000; display: grid; grid-template-columns: 280px minmax(0, 1fr) 380px; background: var(--ds-color-neutral-background-default, #fff); }
+.kisok-threads { background: var(--ds-color-accent-background-default); border-right: 1px solid var(--ds-color-neutral-border-subtle); padding: var(--ds-size-5) var(--ds-size-4); display: flex; flex-direction: column; gap: var(--ds-size-2); }
+.kisok-threads p { margin: var(--ds-size-3) 0 0; font-size: 0.875rem; }
+.kisok-full-logo { height: 26px; width: auto; align-self: flex-start; margin-bottom: var(--ds-size-3); }
+.kisok-thread { padding: var(--ds-size-2) var(--ds-size-3); border-radius: var(--ds-border-radius-md); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kisok-thread.active { background: var(--ds-color-accent-surface-tinted); }
+.kisok-back { margin-top: auto; background: none; border: 0; padding: 0; cursor: pointer; font: inherit; text-align: left; }
+.kisok-conversation { display: flex; flex-direction: column; padding: var(--ds-size-5) var(--ds-size-8); min-height: 0; }
+.kisok-col-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: var(--ds-size-4); }
+.kisok-messages.wide { padding: 0; }
+.kisok-messages.wide .kisok-msg { font-size: 1rem; max-width: 92%; }
+.kisok-source-col { border-left: 1px solid var(--ds-color-neutral-border-subtle); padding: var(--ds-size-5); display: flex; flex-direction: column; gap: var(--ds-size-3); overflow-y: auto; min-width: 0; }
+
+/* testlinje og melding */
+.kisok-testbar { position: fixed; left: 1rem; bottom: 1rem; z-index: 2100; display: flex; gap: 0.75rem; align-items: center; background: rgb(255 255 255 / 0.94); border: 1px solid #d0d0d0; border-radius: 999px; padding: 0.35rem 1rem; font: 0.8125rem/1.4 system-ui, sans-serif; color: #555; box-shadow: 0 1px 4px rgb(0 0 0 / 0.08); }
+.kisok-testbar a, .kisok-testbar button { color: #555; font: inherit; background: none; border: 0; cursor: pointer; text-decoration: underline; padding: 0; }
+.kisok-toast { position: fixed; left: 50%; bottom: 5rem; transform: translateX(-50%); z-index: 2200; background: #222; color: #fff; padding: 0.75rem 1.25rem; border-radius: 6px; }
+
+@media (max-width: 900px) {
+  body.kisok-has-panel { margin-right: 0; }
+  .kisok-panel { width: 100%; top: 30vh; }
+  .kisok-sources { grid-template-columns: 1fr; }
+  .kisok-full { grid-template-columns: 1fr; }
+  .kisok-threads, .kisok-source-col { display: none; }
+}

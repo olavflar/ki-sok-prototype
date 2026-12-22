@@ -1,0 +1,5 @@
+__pycache__/
+*.pkl
+*-pages.json
+*.bacpac
+.DS_Store
